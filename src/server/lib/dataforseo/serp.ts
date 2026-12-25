@@ -176,9 +176,9 @@ export async function fetchRankCheckSerp(input: {
     depth,
     resolve_poisoned_results: true,
   };
-  // A plain object, not the SDK class: DataForSEO rejects stop_crawl_on_match
-  // for Google, and the class always sends it (null when unset). The class also
-  // drops fields it does not know, such as resolve_poisoned_results.
+  // A plain object, not the SDK class: the class drops fields it does not know,
+  // such as resolve_poisoned_results. It also always writes stop_crawl_on_match,
+  // which DataForSEO rejects for Google when it is set.
   const response = await serpApi().googleOrganicLiveAdvanced([
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the SDK only runs JSON.stringify on the body
     request as unknown as SerpGoogleOrganicLiveAdvancedRequestInfo,

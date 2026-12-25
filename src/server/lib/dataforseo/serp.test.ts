@@ -71,8 +71,8 @@ describe("rank check task queue", () => {
       ),
     ).toEqual(["https://api.dataforseo.com/v3/serp/google/organic/task_post"]);
 
-    // DataForSEO rejects these fields for Google. The SDK class would send
-    // stop_crawl_on_match: null, so the key itself must be absent.
+    // DataForSEO rejects a task that sets stop_crawl_on_match for Google, and
+    // find_targets_in only works with it.
     const body = JSON.stringify(
       parseDataforseoRequestBody(fetchMock.mock.calls[0]?.[1]),
     );
