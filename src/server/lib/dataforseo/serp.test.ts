@@ -71,18 +71,13 @@ describe("rank check task queue", () => {
       ),
     ).toEqual(["https://api.dataforseo.com/v3/serp/google/organic/task_post"]);
 
-    // Every posted task asks DataForSEO to stop crawling at the target's
-    // organic listing — that is what cuts the actual crawl cost for ranking
-    // domains without false "not ranking" stops on sitelinks/PAA mentions.
-    const stopCrawl = {
-      stop_crawl_on_match: [
-        { match_value: "example.com", match_type: "with_subdomains" },
-      ],
-      find_targets_in: ["organic"],
-    };
-    expect(
+    // DataForSEO rejects these fields for Google. The SDK class would send
+    // stop_crawl_on_match: null, so the key itself must be absent.
+    const body = JSON.stringify(
       parseDataforseoRequestBody(fetchMock.mock.calls[0]?.[1]),
-    ).toMatchObject([stopCrawl, stopCrawl, stopCrawl]);
+    );
+    expect(body).not.toMatch(/stop_crawl_on_match|find_targets_in/);
+    expect(body).toContain('"resolve_poisoned_results":true');
     expect(result.data).toEqual([
       {
         keyword: "alpha",
@@ -174,4 +169,53 @@ describe("rank check task queue", () => {
       },
     });
   });
+
+  it.each([
+    {
+      name: "breadcrumb",
+      url: "https://google.com/goto?url=CAES",
+      breadcrumb: "https://www.example.com › blog",
+    },
+    {
+      name: "resolved url",
+      url: "https://www.example.com/blog",
+      breadcrumb: "230+ comments",
+    },
+  ])(
+    "credits a google.com result to the site in its $name",
+    async ({ url, breadcrumb }) => {
+      const other = {
+        type: "organic",
+        rank_group: 1,
+        domain: "google.com",
+        url: "https://google.com/goto?url=ABCD",
+        breadcrumb: "230+ comments",
+      };
+      const target = { ...other, rank_group: 2, url, breadcrumb };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof fetch>().mockResolvedValue(
+          Response.json({
+            status_code: 20000,
+            tasks: [
+              {
+                id: "task-a",
+                status_code: 20000,
+                result: [{ items: [other, target] }],
+              },
+            ],
+          }),
+        ),
+      );
+
+      const outcome = await fetchRankCheckTaskResult({
+        taskId: "task-a",
+        keywordId: "kw-1",
+        keyword: "alpha",
+        targetDomain: "example.com",
+      });
+
+      expect(outcome).toMatchObject({ result: { position: 2 } });
+    },
+  );
 });
